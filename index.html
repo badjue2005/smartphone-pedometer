@@ -1,0 +1,222 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Smartphone Pedometer</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #eef3f8;
+            text-align: center;
+            padding: 40px 15px;
+        }
+
+        .container {
+            background: white;
+            max-width: 400px;
+            margin: auto;
+            padding: 30px 20px;
+            border-radius: 18px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+
+        h1 {
+            color: #234e70;
+        }
+
+        .steps {
+            font-size: 70px;
+            font-weight: bold;
+            color: #2196a3;
+            margin: 25px 0;
+        }
+
+        button {
+            padding: 14px 20px;
+            margin: 6px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            cursor: pointer;
+        }
+
+        #start {
+            background: #2196a3;
+            color: white;
+        }
+
+        #stop {
+            background: #e5e7eb;
+            color: #333;
+        }
+
+        #reset {
+            background: #f1d5d5;
+            color: #8b2525;
+        }
+
+        #status {
+            color: #555;
+            margin-top: 20px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="container">
+
+        <h1>Smartphone Pedometer</h1>
+
+        <p>Track your steps using your phone's motion sensor.</p>
+
+        <div class="steps" id="stepCount">0</div>
+
+        <p>Total Steps</p>
+
+        <button id="start">Start</button>
+        <button id="stop">Stop</button>
+        <button id="reset">Reset</button>
+
+        <p id="status">Waiting to start...</p>
+
+    </div>
+
+    <script>
+
+        // Step counter variables
+        let steps = 0;
+        let lastStepTime = 0;
+        let aboveThreshold = false;
+        let sensorActive = false;
+
+        // Get HTML elements
+        const stepDisplay = document.getElementById("stepCount");
+        const statusDisplay = document.getElementById("status");
+
+        // Start button
+        document.getElementById("start").addEventListener("click", startCounter);
+
+        // Stop button
+        document.getElementById("stop").addEventListener("click", stopCounter);
+
+        // Reset button
+        document.getElementById("reset").addEventListener("click", function() {
+            steps = 0;
+            stepDisplay.textContent = steps;
+            statusDisplay.textContent = "Counter reset.";
+        });
+
+        // Start collecting motion readings
+        async function startCounter() {
+
+            if (sensorActive) {
+                return;
+            }
+
+            if (!window.isSecureContext) {
+                statusDisplay.textContent =
+                    "Please open this application using a secure HTTPS website.";
+                return;
+            }
+
+            if (!("DeviceMotionEvent" in window)) {
+                statusDisplay.textContent =
+                    "Motion sensors are not supported.";
+                return;
+            }
+
+            try {
+
+                // Request iPhone motion sensor permission
+                if (typeof DeviceMotionEvent.requestPermission === "function") {
+
+                    const permission =
+                        await DeviceMotionEvent.requestPermission();
+
+                    if (permission !== "granted") {
+                        statusDisplay.textContent =
+                            "Motion permission was not granted.";
+                        return;
+                    }
+                }
+
+                window.addEventListener("devicemotion", detectSteps);
+
+                sensorActive = true;
+
+                statusDisplay.textContent =
+                    "Sensor active! Start walking.";
+
+            } catch (error) {
+
+                statusDisplay.textContent =
+                    "Unable to access motion sensor.";
+
+            }
+        }
+
+        // Stop collecting motion readings
+        function stopCounter() {
+
+            window.removeEventListener("devicemotion", detectSteps);
+
+            sensorActive = false;
+
+            statusDisplay.textContent = "Step counting stopped.";
+        }
+
+        // Detect possible steps using acceleration
+        function detectSteps(event) {
+
+            const acceleration = event.accelerationIncludingGravity;
+
+            if (!acceleration ||
+                acceleration.x === null ||
+                acceleration.y === null ||
+                acceleration.z === null) {
+                return;
+            }
+
+            // Calculate combined acceleration
+            const magnitude = Math.sqrt(
+                acceleration.x ** 2 +
+                acceleration.y ** 2 +
+                acceleration.z ** 2
+            );
+
+            // Detect movement above the threshold
+            const movement = Math.abs(magnitude - 9.8);
+
+            const threshold = 1.4;
+            const currentTime = Date.now();
+
+            if (movement > threshold && !aboveThreshold) {
+
+                // Prevent multiple counts from one movement
+                if (currentTime - lastStepTime > 400) {
+
+                    steps++;
+
+                    stepDisplay.textContent = steps;
+
+                    lastStepTime = currentTime;
+                }
+
+                aboveThreshold = true;
+
+            } else if (movement < 0.8) {
+
+                aboveThreshold = false;
+
+            }
+        }
+
+    </script>
+
+</body>
+</html>
